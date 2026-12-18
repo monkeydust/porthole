@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radar photos</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1014;--card:#141c22;--line:#25323c;--text:#e9f1f5;--muted:#8ba0ad;--accent:#6fd3ff;--danger:#ff7a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,sans-serif}
+main{max-width:780px;margin:auto;padding:24px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.file{background:#1d2933;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font:inherit;cursor:pointer}
+button.primary,.file{background:var(--accent);color:#04202c;border-color:var(--accent);font-weight:600}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.5;cursor:default}
+input[type=file]{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;margin-top:14px}
+.ph{position:relative;aspect-ratio:1}
+.ph canvas{width:100%;height:100%;border-radius:50%;border:2px solid var(--line);display:block;cursor:pointer;background:#000}
+.ph.now canvas{border-color:var(--accent)}
+.ph.sel canvas{border-color:#fff}
+.ph button{position:absolute;top:-2px;right:-2px;width:26px;height:26px;padding:0;border-radius:50%;line-height:1}
+label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:13px;flex:1;min-width:140px}
+select,input[type=number],input[type=url]{font:inherit;background:#0e151a;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+input[type=range]{width:100%}
+.note{color:var(--muted);font-size:13px;margin:10px 0 0}
+#editor{display:none}
+.stage{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+#view{width:min(320px,100%);aspect-ratio:1;border-radius:50%;border:2px solid var(--accent);background:#000;touch-action:none;cursor:grab;display:block}
+#view:active{cursor:grabbing}
+.controls{flex:1;min-width:220px;display:flex;flex-direction:column;gap:12px}
+.nowrow{display:flex;gap:16px;align-items:center}
+.badge{display:none;margin-left:8px;background:var(--accent);color:#04202c;border-radius:20px;padding:2px 9px;font-size:11px;letter-spacing:.04em;vertical-align:middle}
+.card.active{border-color:var(--accent)}
+.card.active .badge{display:inline-block}
+#nowSrc{display:inline-block;background:var(--accent);color:#04202c;border-radius:20px;padding:3px 12px;font-weight:700;font-size:13px;margin-bottom:8px}
+#nowTitle{font-size:clamp(26px,6vw,40px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+#nowPic{width:96px;height:96px;border-radius:50%;border:2px solid var(--accent);background:#000;flex:none;display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#22313c;border:1px solid var(--line);padding:9px 16px;border-radius:9px;display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Radar photos</h1>
+<p class="sub" id="status">Loading…</p>
+
+<div class="card">
+  <h2>Now playing…</h2>
+  <div class="nowrow">
+    <canvas id="nowPic" width="192" height="192"></canvas>
+    <div style="flex:1;min-width:0">
+      <div id="nowSrc"></div>
+      <div id="nowTitle">…</div>
+      <p class="note" id="nowFrom" style="margin:6px 0 0"></p>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="editor">
+  <h2>Frame this photo</h2>
+  <div class="stage">
+    <canvas id="view" width="640" height="640"></canvas>
+    <div class="controls">
+      <label>Zoom<input id="zoom" type="range" min="-1.2" max="1.8" step="0.01"></label>
+      <div class="row">
+        <button id="fitFill">Fill screen</button>
+        <button id="fitWhole">Whole photo</button>
+        <button id="fitCentre">Re-centre</button>
+      </div>
+      <div class="row"><button class="primary" id="done">Done</button></div>
+      <p class="note" style="margin:0">Drag the photo to choose what sits in the middle. Zoom with the slider, the mouse wheel or a pinch. The device's screen follows as you go.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="cardDevice">
+  <h2>Photos on the device<span class="badge">In use now</span></h2>
+  <div class="row">
+    <label class="file" for="pick" style="flex:none;min-width:0;flex-direction:row;color:#04202c;font-size:15px">Add photos</label>
+    <input id="pick" type="file" accept="image/*" multiple>
+    <button id="next">Show next</button>
+    <span class="note" id="space" style="margin:0"></span>
+  </div>
+  <p class="note">Click a photo to show it on the device and adjust its framing.</p>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="card" id="cardPc">
+  <h2>Stream from a PC folder<span class="badge">In use now</span></h2>
+  <p class="note" id="pcStatus" style="margin:0 0 12px">Checking…</p>
+  <div class="row">
+    <label style="flex:2">Folder<select id="stFolder"></select></label>
+    <label>Order<select id="stOrder"><option value="shuffle">Shuffle</option><option value="name">By file name</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label style="flex:2">Zoom: <span id="stZoomText"></span><input id="stZoom" type="range" min="0" max="100" step="5"></label>
+    <label>Around the photo<select id="stBg"><option value="black">Black</option><option value="blur">Blurred photo</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label style="flex-direction:row;align-items:center;gap:8px;flex:none;min-width:0"><input id="stSub" type="checkbox">Include subfolders</label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="stStart">Start streaming</button>
+    <button id="stStop">Stop</button>
+    <button id="stNext">Next photo now</button>
+  </div>
+  <p class="note">Photos are sent from the PC one at a time and are not stored on the device. The streamer program must be running on the PC, and it only offers folders inside the parent folder chosen there. When streaming stops, the photos above are shown.</p>
+</div>
+
+<div class="card" id="cardOnline">
+  <h2>Online folder<span class="badge">In use now</span></h2>
+  <p class="note" id="olStatus" style="margin:0 0 12px"></p>
+  <div class="row">
+    <label style="flex:3">Web address of the folder<input id="olUrl" type="url" placeholder="https://…/Space/"></label>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="olStart">Play from this folder</button>
+    <button id="olStop">Stop</button>
+  </div>
+  <p class="note">The device fetches pictures from this address by itself, in shuffled order, with no PC needed. Streaming from a PC folder takes over while it is on.</p>
+</div>
+
+<div class="card">
+  <h2>Display</h2>
+  <div class="row">
+    <label>Seconds per photo<input id="interval" type="number" min="2" max="86400"></label>
+    <label>Rotation<select id="rotation"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+    <label>Brightness<input id="brightness" type="range" min="5" max="100"></label>
+  </div>
+  <p class="note">With no photos the screen shows a test pattern: the arrow should point up and the squares should read red, green, blue from left to right. Change the rotation if the arrow points elsewhere.</p>
+</div>
+
+<div class="card">
+  <h2>Firmware</h2>
+  <p class="note" id="fw" style="margin:0 0 12px"></p>
+  <div class="row">
+    <button id="keep">Keep this firmware</button>
+    <button id="stock">Switch to radar</button>
+    <button id="reboot">Restart</button>
+    <button id="format" class="danger">Erase storage</button>
+  </div>
+  <p class="note">“Switch to radar” restarts into the firmware in the other slot. Coming back to photos needs the viewer to be sent to the device again. Until you choose “Keep this firmware”, unplugging the device also returns it to the other slot.</p>
+</div>
+</main>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const STORE=800;            // longest side of the copy kept on the device
+let state=null,busy=false;
+const images={};            // name -> loaded Image
+let edit=null;              // {n, img, z, x, y} while the editor is open
+
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+async function post(url,body){const r=await fetch(url,{method:'POST',body});if(!r.ok)throw new Error(await r.text()||r.status);return r.text()}
+function mb(n){return (n/1048576).toFixed(1)+' MB'}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+// Draws a photo into a round canvas the same way the device does:
+// zoom 1 makes the shorter side span the screen, (x,y) is the point at its centre.
+function paint(canvas,img,f){
+  const c=canvas.getContext('2d'),D=canvas.width;
+  c.fillStyle='#000';c.fillRect(0,0,D,D);
+  if(!img||!img.naturalWidth)return;
+  const w=img.naturalWidth,h=img.naturalHeight,s=D*f.z/Math.min(w,h);
+  c.imageSmoothingQuality='high';
+  c.drawImage(img,D/2-f.x*w*s,D/2-f.y*h*s,w*s,h*s);
+}
+function loadImage(f){
+  const key=f.n+'|'+f.s;
+  if(!images[key]){const i=new Image;i.src='/photo?n='+encodeURIComponent(f.n)+'&v='+f.s;images[key]=i}
+  return images[key];
+}
+
+// ---- now playing: the name of whatever is on the device's screen ----
+function showNow(){
+  const t=$('nowTitle'),from=$('nowFrom'),pic=$('nowPic'),src=$('nowSrc');
+  const bare=n=>n.replace(/\.[a-z0-9]+$/i,'');
+  let title='',label='',detail='',active='',file=null;
+  if(stream&&stream.showing){
+    const a=stream.agent;
+    title=stream.title||(a&&a.last?bare(a.last):'Streamed photo');
+    label='PC folder';detail='Sent from this folder on the PC: '+(stream.folder||'(parent folder)');active='cardPc';
+  }else if(state){
+    file=state.files.find(f=>f.n==state.current);
+    if(file){title=bare(file.n);label='On the device';detail='A photo stored on the device itself';active='cardDevice'}
+    else if(state.current=='remote'){title=(stream&&stream.title)||'Online photo';label='Online folder';detail='Fetched over the internet from '+state.url;active='cardOnline'}
+    else if(state.current=='stream'){title='Streamed photo';label='PC folder';detail='Sent from the PC';active='cardPc'}
+    else{title='Test pattern';label='Nothing to show';detail='No photos on the device and no other source is on'}
+  }else return;
+  t.textContent=title;src.textContent='Source: '+label;from.textContent=detail;document.title=title+' · Radar photos';
+  ['cardDevice','cardPc','cardOnline'].forEach(id=>$(id).classList.toggle('active',id==active));
+  pic.style.display=file?'block':'none';
+  if(file){const img=loadImage(file),fr=edit&&edit.n==file.n?edit:file,draw=()=>paint(pic,img,fr);if(img.complete)draw();else img.addEventListener('load',draw)}
+}
+async function load(fillInputs){
+  const r=await fetch('/api/state');state=await r.json();showNow();
+  $('status').textContent=(state.connected?'On '+state.ssid+' at '+state.ip:'Not on Wi-Fi; using the radar-photos hotspot')+' · '+state.files.length+' photo'+(state.files.length==1?'':'s');
+  $('space').textContent=state.mounted?mb(state.used)+' of '+mb(state.total)+' used':'Storage is not available';
+  $('fw').textContent='Running '+state.version+' from '+state.slot+' ('+state.slot_state+'). Other slot '+state.other_slot+': '+(state.other_version||'empty')+'.';
+  $('keep').disabled=state.slot_state!='pending';
+  $('olStatus').textContent=state.url?(state.current=='remote'?'Playing from ':'Set to ')+state.url+(state.current=='remote'?'':' (not in use while another source is on, or if it cannot be reached)'):'Not set.';$('olStop').disabled=!state.url;
+  if(fillInputs||(!state.url&&document.activeElement!=$('olUrl')&&!$('olUrl').value))$('olUrl').value=state.url||$('olUrl').value;
+  if(fillInputs){$('interval').value=state.interval;$('rotation').value=state.rotation;$('brightness').value=state.brightness}
+  const g=$('grid');g.textContent='';
+  state.files.sort((a,b)=>a.n<b.n?-1:1).forEach(f=>{
+    const d=document.createElement('div');d.className='ph'+(f.n==state.current?' now':'')+(edit&&edit.n==f.n?' sel':'');
+    const cv=document.createElement('canvas');cv.width=cv.height=208;cv.title='Show and frame this photo';
+    const img=loadImage(f),fr=edit&&edit.n==f.n?edit:f;
+    const draw=()=>paint(cv,img,fr);
+    if(img.complete)draw();else img.addEventListener('load',draw);
+    cv.onclick=()=>openEditor(f);
+    const b=document.createElement('button');b.textContent='×';b.title='Delete';
+    b.onclick=async()=>{try{if(edit&&edit.n==f.n)closeEditor();await post('/delete?n='+encodeURIComponent(f.n));await load()}catch(e){toast('Delete failed: '+e.message)}};
+    d.append(cv,b);g.append(d)});
+}
+
+// ---- framing editor ----
+let sending=false,pending=false,pendingSave=false;
+function pushFrame(save){
+  // One request at a time; the latest position wins, and a save is never dropped.
+  if(!edit)return;
+  pending=true;pendingSave=pendingSave||!!save;
+  if(sending)return;
+  (async()=>{
+    sending=true;
+    while(pending&&edit){
+      const s=pendingSave;pending=false;pendingSave=false;
+      try{await post('/frame?n='+encodeURIComponent(edit.n)+'&z='+edit.z.toFixed(4)+'&x='+edit.x.toFixed(4)+'&y='+edit.y.toFixed(4)+(s?'&save=1':''))}
+      catch(e){toast('Could not update the device: '+e.message);break}
+    }
+    sending=false;
+  })();
+}
+function redraw(){if(!edit)return;paint($('view'),edit.img,edit);$('zoom').value=Math.log(edit.z)}
+function change(z,x,y,save){
+  edit.z=clamp(z,0.3,6);edit.x=clamp(x,0,1);edit.y=clamp(y,0,1);
+  redraw();pushFrame(save);
+}
+function openEditor(f){
+  const img=loadImage(f);
+  edit={n:f.n,img,z:f.z,x:f.x,y:f.y};
+  $('editor').style.display='block';
+  if(img.complete)redraw();else img.addEventListener('load',redraw);
+  post('/show?n='+encodeURIComponent(f.n)).catch(()=>{});
+  $('editor').scrollIntoView({behavior:'smooth',block:'nearest'});
+  load().catch(()=>{});
+}
+function closeEditor(){
+  if(edit){const f=state.files.find(p=>p.n==edit.n);if(f){f.z=edit.z;f.x=edit.x;f.y=edit.y}}
+  edit=null;$('editor').style.display='none';load().catch(()=>{});
+}
+$('done').onclick=()=>{pushFrame(true);setTimeout(closeEditor,150)};
+$('zoom').oninput=e=>change(Math.exp(+e.target.value),edit.x,edit.y);
+$('zoom').onchange=()=>pushFrame(true);
+$('fitFill').onclick=()=>change(1,0.5,0.5,true);
+$('fitCentre').onclick=()=>change(edit.z,0.5,0.5,true);
+$('fitWhole').onclick=()=>{const w=edit.img.naturalWidth,h=edit.img.naturalHeight;change(Math.min(w,h)/Math.hypot(w,h),0.5,0.5,true)};
+
+const view=$('view'),pointers=new Map;let pinch=null;
+function shift(dx,dy){
+  // Moves the photo by dx,dy screen pixels of the on-page preview.
+  const w=edit.img.naturalWidth,h=edit.img.naturalHeight,s=view.clientWidth*edit.z/Math.min(w,h);
+  change(edit.z,edit.x-dx/(w*s),edit.y-dy/(h*s));
+}
+view.onpointerdown=e=>{if(!edit)return;view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size==2){const[a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:edit.z}}};
+view.onpointermove=e=>{const p=pointers.get(e.pointerId);if(!p||!edit)return;
+  if(pointers.size==1)shift(e.clientX-p.x,e.clientY-p.y);
+  p.x=e.clientX;p.y=e.clientY;
+  if(pointers.size==2&&pinch){const[a,b]=[...pointers.values()];change(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,edit.x,edit.y)}};
+view.onpointerup=view.onpointercancel=e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;if(!pointers.size&&edit)pushFrame(true)};
+let wheelTimer;
+view.addEventListener('wheel',e=>{if(!edit)return;e.preventDefault();change(edit.z*Math.exp(-e.deltaY*0.0015),edit.x,edit.y);
+  clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>pushFrame(true),400)},{passive:false});
+
+// ---- upload: the device keeps a copy up to 800 px on its longest side, uncropped ----
+async function shrink(file){
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});
+  const k=Math.min(1,STORE/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);
+  return new Promise(res=>c.toBlob(res,'image/jpeg',0.86));
+}
+$('pick').onchange=async e=>{
+  if(busy)return;busy=true;
+  const files=[...e.target.files];let done=0,failed=0,lastName='';
+  for(const f of files){
+    toast('Uploading '+(done+failed+1)+' of '+files.length);
+    try{lastName=await post('/upload',await shrink(f));done++}catch(err){failed++}
+  }
+  e.target.value='';busy=false;
+  toast(failed?done+' added, '+failed+' failed':done+' added');
+  await load();
+  const added=state.files.find(p=>p.n==lastName);if(added)openEditor(added);
+};
+$('next').onclick=()=>post('/next').then(()=>setTimeout(load,600)).catch(e=>toast(e.message));
+const saveSetting=(k,v)=>post('/settings?'+k+'='+v).catch(e=>toast('Save failed: '+e.message));
+// ---- online folder: the device pulls pictures from a web address by itself ----
+$('olStart').onclick=async()=>{
+  let u=$('olUrl').value.trim();if(!u)return toast('Enter the folder\'s web address');
+  if(!/\.jpe?g$/i.test(u)&&!u.endsWith('/'))u+='/';
+  try{await post('/source',u);if(stream&&stream.on)await setStream({on:false});$('olUrl').value=u;toast('Playing from the online folder');setTimeout(()=>load().catch(()=>{}),1500)}
+  catch(e){toast('Could not save: '+e.message)}
+};
+$('olStop').onclick=()=>post('/source','').then(()=>{toast('Stopped');setTimeout(()=>load().catch(()=>{}),800)}).catch(e=>toast(e.message));
+$('interval').onchange=e=>saveSetting('interval',e.target.value);
+$('rotation').onchange=e=>saveSetting('rotation',e.target.value);
+$('brightness').onchange=e=>saveSetting('brightness',e.target.value);
+// ---- streaming from a PC folder: the device holds the settings, the PC follows them ----
+let stream=null,stTouched=0;
+function stZoomLabel(){const v=+$('stZoom').value;$('stZoomText').textContent=v>=100?'fill':v<=0?'whole photo':v+'%'}
+function showStream(s,fill){
+  const was=stream&&stream.showing;
+  stream=s;showNow();
+  if(was&&!s.showing&&!busy&&!edit)load().catch(()=>{}); // the screen went back to stored photos
+  const a=s.agent,alive=a&&s.agent_age_s<20,p=$('pcStatus');
+  if(!alive){p.textContent='The PC streamer is not running, so folders cannot be listed. Start it on the PC.';p.style.color='var(--danger)'}
+  else{
+    p.style.color='';
+    p.textContent='PC streamer connected. Parent folder: '+a.root+'. '+(s.on?a.status:(a.folder_ok?a.count+' photo'+(a.count==1?'':'s')+' in the chosen folder.':'The chosen folder was not found.'));
+  }
+  // Keep the folder list in step with what the PC reports, without disturbing an open dropdown.
+  const sel=$('stFolder'),list=alive?a.folders.slice():[];
+  if(!list.includes(s.folder))list.unshift(s.folder);
+  const sig=JSON.stringify(list);
+  if(sel.dataset.sig!=sig&&document.activeElement!=sel){
+    sel.dataset.sig=sig;sel.textContent='';
+    list.forEach(f=>{const o=document.createElement('option');o.value=f;o.textContent=f===''?'(everything in '+(alive?a.root:'the parent folder')+')':f;sel.append(o)});
+    sel.value=s.folder;
+  }
+  if(fill||Date.now()-stTouched>4000){
+    if(document.activeElement!=sel)sel.value=s.folder;
+    $('stOrder').value=s.order;$('stBg').value=s.background;$('stSub').checked=s.subfolders;
+    if(document.activeElement!=$('stZoom')){$('stZoom').value=s.zoom;stZoomLabel()}
+  }
+  $('stStart').disabled=s.on;$('stStop').disabled=!s.on;$('stNext').disabled=!s.on;
+}
+async function setStream(change){
+  stTouched=Date.now();
+  try{const r=await fetch('/api/stream',{method:'POST',body:JSON.stringify(change)});if(!r.ok)throw new Error(await r.text());showStream(await r.json())}
+  catch(e){toast('Could not save: '+e.message)}
+}
+const loadStream=fill=>fetch('/api/stream').then(r=>r.json()).then(s=>showStream(s,fill)).catch(()=>{});
+$('stFolder').onchange=e=>setStream({folder:e.target.value});
+$('stOrder').onchange=e=>setStream({order:e.target.value});
+$('stBg').onchange=e=>setStream({background:e.target.value,next:true});
+$('stSub').onchange=e=>setStream({subfolders:e.target.checked});
+$('stZoom').oninput=stZoomLabel;
+$('stZoom').onchange=e=>setStream({zoom:+e.target.value,next:true});
+$('stStart').onclick=()=>setStream({on:true});
+$('stStop').onclick=()=>setStream({on:false});
+$('stNext').onclick=()=>setStream({next:true});
+loadStream(true);setInterval(()=>loadStream(),3000);
+$('keep').onclick=()=>post('/keep').then(()=>{toast('This firmware will now survive a power cycle');load()}).catch(e=>toast(e.message));
+$('stock').onclick=()=>{if(confirm('Restart into the radar firmware? Coming back to photos needs the viewer to be sent to the device again.'))post('/boot-other').then(()=>toast('Restarting')).catch(e=>toast(e.message))};
+$('reboot').onclick=()=>post('/reboot').then(()=>toast('Restarting')).catch(e=>toast(e.message));
+$('format').onclick=()=>{if(confirm('Erase all photos and everything else on the storage partition?'))post('/format?confirm=FORMAT').then(()=>{toast('Storage erased');load()}).catch(e=>toast(e.message))};
+load(true).catch(()=>{$('status').textContent='Could not reach the device'});
+setInterval(()=>{if(!busy&&!edit)load().catch(()=>{})},10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+backup/
+.venv/
+.pio/
+sdkconfig.*
+!sdkconfig.defaults
+
+# build output and caches
+__pycache__/
+*.pyc
+managed_components/

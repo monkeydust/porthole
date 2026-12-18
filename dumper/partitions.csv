@@ -1,0 +1,7 @@
+# Only used for the build-time size check. This table is never written to the
+# device: the app reads whatever partition table is already in flash.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x6000
+otadata,  data, ota,     0xF000,   0x2000
+ota_0,    app,  ota_0,   0x20000,  0x500000
+ota_1,    app,  ota_1,   0x520000, 0x500000

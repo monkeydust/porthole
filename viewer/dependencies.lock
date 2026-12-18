@@ -1,0 +1,27 @@
+dependencies:
+  espressif/esp_jpeg:
+    component_hash: 47d19eac5f76fac06798c04f4d2579c7ab26fd33280ed10f43d8895175376bdf
+    source:
+      service_url: https://api.components.espressif.com/
+      type: service
+    version: 1.3.2
+  espressif/mdns:
+    component_hash: 29c9a54a0ac5bc47ef6bc6fad0e25562e93e4daba858a9742b7a8e3c3077503f
+    source:
+      service_url: https://api.components.espressif.com/
+      type: service
+    version: 1.16.1
+  idf:
+    component_hash: null
+    source:
+      type: idf
+    version: 5.4.1
+  joltwallet/littlefs:
+    component_hash: 98b5f96bcfbbfad65630fc3c47374e1b0da438c85432f76c7f4676010247576b
+    source:
+      service_url: https://api.components.espressif.com/
+      type: service
+    version: 1.23.4
+manifest_hash: d04c1395e543820cb6392329a8d752b9ca61293383d8fa441408006cc7d85ee2
+target: esp32s3
+version: 1.0.0
