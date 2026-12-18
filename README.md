@@ -20,6 +20,67 @@ back at any time over Wi-Fi. No soldering or serial cable is needed.
 - **Now playing** card on the web page with the name and source.
 - Recovery built in: a build that fails to start rolls back to the stock firmware by itself.
 
+## Set it up with Claude
+
+The whole setup can be done by [Claude Code](https://claude.com/claude-code) from a PC on the same
+Wi-Fi as the device. Clone this repository, open Claude Code in it, and paste this:
+
+```text
+I have a GeekMagic Radar 360 (model radar21en, ESP32-S3, 360x360 round LCD) on my Wi-Fi, running
+its stock radar firmware. Using this repository (Porthole), set it up as a photo frame that runs
+alongside the stock firmware. Read README.md and DEPLOYMENT.md first, then work through the steps
+below in order, checking each one before moving on and telling me plainly what you found.
+
+Rules that apply throughout:
+- Wi-Fi only. No soldering, no serial cable.
+- Never overwrite the stock firmware's slot. Install the viewer only through the stock updater
+  (tools/switch.ps1 photos), never through the viewer's own /ota endpoint.
+- Never print, commit or send anywhere my Wi-Fi password or any keys found on the device. Keep
+  the backup/ folder out of git.
+- Do not change firewall rules or router settings. If something is blocked, tell me and design
+  around it.
+- Ask me before anything that cannot be undone over Wi-Fi.
+
+Steps:
+1. Find the device. Try radar.local, otherwise ask me for its address. Confirm it answers as the
+   stock firmware (GET /api/status) and note its version, model and which slot it runs from.
+   If the model is not radar21en or the partition layout differs from viewer/partitions.csv,
+   stop and tell me.
+2. Set up the tools: a Python virtual environment in .venv with platformio and pillow.
+3. Turn off the stock firmware's automatic update check, so it cannot overwrite the spare slot.
+4. Back up before changing anything. Build dumper/, upload it through the stock updater
+   (POST /api/ota, raw .bin), download the full 16 MB flash twice and confirm the two copies are
+   identical, save them under backup/ with the stock app image and its SHA-256, then boot back
+   to stock and confirm it is healthy. While the backup tool runs the screen freezes on its last
+   picture; that is expected. If the tool does not join my Wi-Fi, reach it through its own
+   hotspot.
+5. Build viewer/ and install it with tools/switch.ps1 photos. Confirm the viewer is running from
+   the spare slot, the stock firmware is still intact in the other slot, the device joined my
+   Wi-Fi using the credentials the stock firmware saved, and storage mounted.
+6. Ask me to look at the screen: with no photos it shows a test pattern whose arrow should point
+   up and whose squares should read red, green, blue. Fix the rotation setting if not.
+7. Prove the round trip: switch to radar and back to photos with tools/switch.ps1, and confirm
+   both work. If a new build ever fails to start, the device returns to stock by itself.
+8. Ask me which picture sources I want, then set up the ones I choose:
+   - On the device: I upload photos at http://radar.local and frame them there.
+   - PC folder: run server/photo_server.py, with its parent folder set to a folder I name. It
+     must only ever offer folders inside that parent.
+   - Online folder: fetch, review, fit and publish a picture set (tools/fetch_nasa.py,
+     tools/contact_sheet.py, tools/fit_set.py, tools/publish.py). I will tell you where to host
+     it; edit HOST, REMOTE and SITE in tools/publish.py for my server. The folder is public, so
+     only publish pictures that can be public. Look at every candidate picture yourself, drop
+     charts, logos and anything off-topic, and name each file for what it shows, because the
+     file name is what appears on the screen.
+9. Check the name card: trigger it with POST /info, read the screen back with GET /screen, and
+   show me that the name fits. Then ask me to press the button on the back.
+10. Finish by telling me: which firmware is in which slot, where the backup is, which source is
+    playing, and that the viewer survives a power cut only after I press "Keep this firmware".
+    Do not press it for me.
+```
+
+Claude will need your go-ahead at a few points (the first upload to the device, and anything it
+cannot undo). The backup step is what makes the rest safe, so don't let it be skipped.
+
 ## Layout
 
 | Path | What |
