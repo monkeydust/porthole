@@ -3,15 +3,24 @@
 #   .\switch.ps1 photos   # upload the photo viewer through the stock updater
 #   .\switch.ps1 radar    # boot the stock firmware
 #
+# The device is found at radar.local unless you pass -Device or set RADAR_DEVICE.
+#
 # The viewer is always uploaded through the STOCK updater, which writes the
 # spare slot. The viewer's own /ota would overwrite the stock slot, so it is
 # never used here.
 param(
     [Parameter(Mandatory)][ValidateSet('photos', 'radar')][string]$Mode,
-    [string]$Device = '192.168.1.50'
+    [string]$Device = $(if ($env:RADAR_DEVICE) { $env:RADAR_DEVICE } else { 'radar.local' })
 )
 $ErrorActionPreference = 'Stop'
 $image = Join-Path $PSScriptRoot '..\viewer\.pio\build\radar\firmware.bin'
+if ($Mode -eq 'photos' -and -not (Test-Path $image)) { throw "Build the viewer first (pio run in viewer\): $image is missing." }
+# Name lookup can take seconds, longer than the checks below wait, so do it once.
+if ($Device -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+    $found = [System.Net.Dns]::GetHostAddresses($Device) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1
+    if (-not $found) { throw "Cannot find $Device on the network. Pass -Device <ip address>." }
+    $Device = $found.IPAddressToString
+}
 
 function Get-Running {
     # Returns 'viewer', 'stock' or $null.

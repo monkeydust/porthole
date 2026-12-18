@@ -8,6 +8,24 @@ The photo viewer can pull pictures from a folder on a web server
 - **Served by:** Caddy as static files; block `radar.your-host.example` in `/etc/caddy/Caddyfile`. No container, no port, no database, no environment file.
 - **Access:** public, read-only, no directory listing. Do not publish private photos without adding authentication first.
 
+## First-time server setup (any server running Caddy)
+
+1. Pick a hostname that points at the server. With no DNS record to hand, `<name>.<ip-with-dashes>.sslip.io` works.
+2. Create the folder: `mkdir -p /opt/radar360/photos`.
+3. Append this block to `/etc/caddy/Caddyfile`, leaving the existing blocks alone:
+
+       radar.<your-host> {
+           root * /opt/radar360/photos
+           header Cache-Control "no-cache"
+           file_server
+       }
+
+   There is no `browse`, so folders are not listed.
+4. Check before applying: `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, then `systemctl reload caddy`.
+5. Set `HOST`, `REMOTE` and `SITE` at the top of `tools/publish.py` to match.
+
+Caddy fetches the certificate on the first request. The device checks it against its built-in list of authorities, so use a real certificate (Let's Encrypt), not a self-signed one.
+
 ## Publish or update a folder
 
     .venv\Scripts\python.exe tools\publish.py "C:\Pictures\Space"
