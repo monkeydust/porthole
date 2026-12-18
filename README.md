@@ -1,5 +1,7 @@
 # Porthole
 
+<p align="center"><img src="docs/demo.gif" width="360" alt="A Radar 360 running Porthole in demo mode: the Whirlpool Galaxy, then the Horsehead Nebula and the Milky Way centre, each introduced by its name"></p>
+
 A photo-frame firmware for the GeekMagic **Radar 360** (model `radar21en`: ESP32-S3, 16 MB flash,
 8 MB PSRAM, 360x360 round LCD). The little round screen becomes a porthole onto whatever you
 point it at: planets, nebulae, paintings, your own photos.
