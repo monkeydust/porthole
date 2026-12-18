@@ -1,7 +1,7 @@
 # Radar 360: hosted picture folders
 
-The photo viewer can pull pictures from a folder on a web server
-(`your.server.example`) instead of from the PC.
+The photo viewer can pull pictures from a folder on a web server instead of from the PC.
+The addresses below are placeholders; yours go in `tools/publish.json`.
 
 - **Address:** `https://radar.your-host.example/<folder>/` (sslip.io name, so no DNS record)
 - **Files on the server:** `/opt/radar360/photos/<folder>/` holding the fitted 360x360 JPEGs and `index.json` (the list of file names)
@@ -22,7 +22,7 @@ The photo viewer can pull pictures from a folder on a web server
 
    There is no `browse`, so folders are not listed.
 4. Check before applying: `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`, then `systemctl reload caddy`.
-5. Set `HOST`, `REMOTE` and `SITE` at the top of `tools/publish.py` to match.
+5. Create `tools/publish.json` with your `host`, `remote` and `site` (the top of `tools/publish.py` shows the shape). It is kept out of git.
 
 Caddy fetches the certificate on the first request. The device checks it against its built-in list of authorities, so use a real certificate (Let's Encrypt), not a self-signed one.
 
@@ -30,7 +30,7 @@ Caddy fetches the certificate on the first request. The device checks it against
 
     .venv\Scripts\python.exe tools\publish.py "C:\Pictures\Space"
 
-This replaces the folder on the server with the local fitted pictures (spaces in the folder name become `-`). Uses the SSH key for `root@your.server.example`.
+This replaces the folder on the server with the local fitted pictures (spaces in the folder name become `-`). Uses the SSH key for the host in `tools/publish.json`.
 
 ## Point the device at it
 

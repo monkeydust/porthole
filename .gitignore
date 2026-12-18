@@ -8,3 +8,6 @@ sdkconfig.*
 __pycache__/
 *.pyc
 managed_components/
+
+# where pictures are published (your own server)
+tools/publish.json

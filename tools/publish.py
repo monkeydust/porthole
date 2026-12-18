@@ -5,7 +5,12 @@ Usage: python publish.py <set folder> [more set folders ...]
 Uploads the folder's fitted JPEGs (not its originals) to
 /opt/radar360/photos/<folder name>/ along with index.json, the list of file
 names the device reads. Pictures removed locally are removed on the server.
-Uses the SSH key already set up for root@your.server.example.
+Where it goes is read from tools/publish.json (kept out of git):
+
+    {"host": "user@your.server.example", "remote": "/opt/radar360/photos",
+     "site": "https://radar.your-host.example"}
+
+Uses an SSH key already set up for that host.
 """
 import json
 import subprocess
@@ -13,9 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HOST = "root@your.server.example"
-REMOTE = "/opt/radar360/photos"
-SITE = "https://radar.your-host.example"
+CONFIG = Path(__file__).with_name("publish.json")
 MAX_BYTES = 400 * 1024  # the device refuses anything larger
 
 
@@ -24,6 +27,10 @@ def run(*cmd):
 
 
 def main():
+    if not CONFIG.exists():
+        sys.exit("Create %s first; the top of this file shows what goes in it." % CONFIG)
+    cfg = json.loads(CONFIG.read_text("utf-8"))
+    HOST, REMOTE, SITE = cfg["host"], cfg["remote"].rstrip("/"), cfg["site"].rstrip("/")
     for arg in sys.argv[1:]:
         folder = Path(arg)
         names = sorted(f.name for f in folder.glob("*.jpg") if f.stat().st_size <= MAX_BYTES)

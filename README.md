@@ -27,12 +27,14 @@ back at any time over Wi-Fi. No soldering or serial cable is needed.
 ## Set it up with Claude
 
 The whole setup can be done by [Claude Code](https://claude.com/claude-code) from a PC on the same
-Wi-Fi as the device. Clone this repository, open Claude Code in it, and paste this:
+Wi-Fi as the device. Open Claude Code in an empty folder and paste this; it fetches the project
+itself:
 
 ```text
 I have a GeekMagic Radar 360 (model radar21en, ESP32-S3, 360x360 round LCD) on my Wi-Fi, running
-its stock radar firmware. Using this repository (Porthole), set it up as a photo frame that runs
-alongside the stock firmware. Read README.md, docs/STOCK.md and DEPLOYMENT.md first, then work through the steps
+its stock radar firmware. Clone https://github.com/monkeydust/porthole into this folder and work
+inside it. Using that project (Porthole), set the device up as a photo frame that runs alongside
+the stock firmware. Read README.md, docs/STOCK.md and DEPLOYMENT.md first, then work through the steps
 below in order, checking each one before moving on and telling me plainly what you found.
 
 Rules that apply throughout:
@@ -76,7 +78,8 @@ Steps:
      must only ever offer folders inside that parent.
    - Online folder: fetch, review, fit and publish a picture set (tools/fetch_nasa.py,
      tools/contact_sheet.py, tools/fit_set.py, tools/round_sheet.py, tools/publish.py). I will
-     tell you where to host it; DEPLOYMENT.md covers the server side. The folder is public, so
+     tell you where to host it; DEPLOYMENT.md covers the server side and tools/publish.json
+     holds the addresses. The folder is public, so
      only publish pictures that can be public. Look at every candidate picture yourself, drop
      charts, logos and anything off-topic, and name each file for what it shows, because the
      file name is what appears on the screen.
