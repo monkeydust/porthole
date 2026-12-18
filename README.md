@@ -18,6 +18,8 @@ back at any time over Wi-Fi. No soldering or serial cable is needed.
 - **Name card**: press the button on the back and the picture's name appears over the dimmed
   picture, wrapped to fit the round screen, scrolling if it is long. The picture then gets extra time.
 - **Now playing** card on the web page with the name and source.
+- **Demo mode**, started from the web page: each picture's name for 2 seconds, then the picture
+  for 3, then the next. Made for filming the device.
 - Recovery built in: a build that fails to start rolls back to the stock firmware by itself.
 
 ## Set it up with Claude

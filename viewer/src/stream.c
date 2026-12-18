@@ -100,6 +100,7 @@ static esp_err_t stream_get(httpd_req_t *req)
     cJSON_AddBoolToObject(o, "showing", strcmp(slideshow_current(), "stream") == 0);
     cJSON_AddStringToObject(o, "title", slideshow_title());
     cJSON_AddNumberToObject(o, "busy_s", slideshow_busy_s());
+    cJSON_AddBoolToObject(o, "demo", slideshow_demo_on());
     if (s_agent_at) {
         cJSON *agent = cJSON_Parse(s_agent);
         if (agent) cJSON_AddItemToObject(o, "agent", agent);

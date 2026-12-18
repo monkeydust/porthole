@@ -43,6 +43,8 @@ void slideshow_push(uint8_t *jpg, size_t len, uint32_t hold_s, const char *title
 // Shows the name of the picture on screen for a few seconds (the button does this).
 void slideshow_info(void);
 const char *slideshow_title(void);
+void slideshow_demo(bool on);
+bool slideshow_demo_on(void);
 const char *remote_folder(void);
 // Seconds for which the picture on screen should not be replaced yet.
 uint32_t slideshow_busy_s(void);

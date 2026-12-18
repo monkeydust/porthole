@@ -57,6 +57,7 @@ input[type=range]{width:100%}
       <div id="nowSrc"></div>
       <div id="nowTitle">…</div>
       <p class="note" id="nowFrom" style="margin:6px 0 0"></p>
+      <div class="row" style="margin-top:12px"><button id="demo">Start demo</button><span class="note" style="margin:0">Demo: each picture's name, then the picture for 3 seconds, then the next.</span></div>
     </div>
   </div>
 </div>
@@ -300,6 +301,7 @@ $('pick').onchange=async e=>{
 };
 $('next').onclick=()=>post('/next').then(()=>setTimeout(load,600)).catch(e=>toast(e.message));
 const saveSetting=(k,v)=>post('/settings?'+k+'='+v).catch(e=>toast('Save failed: '+e.message));
+$('demo').onclick=()=>post('/demo?on='+(stream&&stream.demo?0:1)).then(()=>loadStream()).catch(e=>toast(e.message));
 // ---- online folder: the device pulls pictures from a web address by itself ----
 $('olStart').onclick=async()=>{
   let u=$('olUrl').value.trim();if(!u)return toast('Enter the folder\'s web address');
@@ -315,6 +317,7 @@ $('brightness').onchange=e=>saveSetting('brightness',e.target.value);
 let stream=null,stTouched=0;
 function stZoomLabel(){const v=+$('stZoom').value;$('stZoomText').textContent=v>=100?'fill':v<=0?'whole photo':v+'%'}
 function showStream(s,fill){
+  $('demo').textContent=s.demo?'Stop demo':'Start demo';$('demo').classList.toggle('primary',!!s.demo);
   const was=stream&&stream.showing;
   stream=s;showNow();
   if(was&&!s.showing&&!busy&&!edit)load().catch(()=>{}); // the screen went back to stored photos

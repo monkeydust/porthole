@@ -249,6 +249,14 @@ static esp_err_t info_post(httpd_req_t *req)
     return httpd_resp_sendstr(req, "ok");
 }
 
+// Demo mode: /demo?on=1 starts it, /demo?on=0 stops it.
+static esp_err_t demo_post(httpd_req_t *req)
+{
+    char v[4];
+    slideshow_demo(query_value(req, "on", v, sizeof(v)) && v[0] == '1');
+    return httpd_resp_sendstr(req, "ok");
+}
+
 // What is on the screen right now: 360x360 RGB565, big-endian, before rotation.
 static esp_err_t screen_get(httpd_req_t *req)
 {
@@ -480,6 +488,7 @@ void web_start(void)
         {.uri = "/source", .method = HTTP_POST, .handler = source_post},
         {.uri = "/next", .method = HTTP_POST, .handler = next_post},
         {.uri = "/info", .method = HTTP_POST, .handler = info_post},
+        {.uri = "/demo", .method = HTTP_POST, .handler = demo_post},
         {.uri = "/screen", .method = HTTP_GET, .handler = screen_get},
         {.uri = "/format", .method = HTTP_POST, .handler = format_post},
         {.uri = "/reboot", .method = HTTP_POST, .handler = reboot_post},

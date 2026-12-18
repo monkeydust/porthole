@@ -199,6 +199,8 @@ static inline uint16_t pack(const rgb_t *acc, int shift)
     return (uint16_t)((v >> 8) | (v << 8));
 }
 
+static bool s_hold_flush; // draw into the frame buffer without sending it to the screen
+
 // Draws the decoded photo into the frame buffer according to s_frame.
 static void render(void)
 {
@@ -249,12 +251,13 @@ static void render(void)
             }
         }
     }
-    display_flush();
+    if (!s_hold_flush) display_flush();
 }
 
 // Decodes a JPEG into s_img, scaling large ones down by a power of two.
 static esp_err_t decode_jpeg(uint8_t *jpg, size_t len)
 {
+    // (s_hold_flush, above render(), lets demo mode draw a picture without showing it yet.)
     esp_jpeg_image_cfg_t cfg = {
         .indata = jpg,
         .indata_size = len,
@@ -441,6 +444,7 @@ static esp_err_t load_remote(void)
 // ---- slideshow ----
 
 static TaskHandle_t s_show_task;
+static volatile bool s_demo; // demo mode: name, then picture, then the next one
 static portMUX_TYPE s_req_mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool s_refresh_only;
 static char s_current[64];
@@ -504,6 +508,10 @@ static char s_push_title[128];
 // Takes ownership of `jpg` (heap memory). A NULL photo ends the stream now.
 void slideshow_push(uint8_t *jpg, size_t len, uint32_t hold_s, const char *title)
 {
+    if (s_demo && jpg) { // demo mode runs from the device's own sources
+        free(jpg);
+        return;
+    }
     uint8_t *old;
     portENTER_CRITICAL(&s_req_mux);
     old = s_push;
@@ -519,6 +527,8 @@ void slideshow_push(uint8_t *jpg, size_t len, uint32_t hold_s, const char *title
 // ---- name card ----
 
 #define INFO_MS 4000        // how long the name stays up
+#define DEMO_CARD_MS 2000   // demo mode: the name, on its own
+#define DEMO_PHOTO_MS 3000  // demo mode: then the picture
 #define INFO_STAY_MS 6000   // the picture then stays at least this long
 #define INFO_PAUSE_MS 1800  // a scrolling name rests this long at each end
 #define INFO_SCROLL_PX_S 28 // and moves this many rows a second
@@ -564,7 +574,7 @@ const char *slideshow_title(void)
 }
 
 // Puts the name over the picture for a few seconds, then restores the picture.
-static void show_info(void)
+static void show_info(uint32_t card_ms, uint32_t stay_ms)
 {
     static uint16_t *backup;
     if (!backup) backup = heap_caps_malloc(FB_BYTES, MALLOC_CAP_SPIRAM);
@@ -574,9 +584,9 @@ static void show_info(void)
     // A name too long for the screen scrolls: a pause, the scroll, another pause.
     int range = overlay_prepare(slideshow_title(), sub);
     int64_t scroll_us = range * 1000000LL / INFO_SCROLL_PX_S;
-    int64_t total_us = range ? 2 * INFO_PAUSE_MS * 1000LL + scroll_us : INFO_MS * 1000LL;
+    int64_t total_us = range ? 2 * INFO_PAUSE_MS * 1000LL + scroll_us : card_ms * 1000LL;
     portENTER_CRITICAL(&s_req_mux);
-    s_protect_until = esp_timer_get_time() + total_us + INFO_STAY_MS * 1000LL;
+    s_protect_until = esp_timer_get_time() + total_us + stay_ms * 1000LL;
     portEXIT_CRITICAL(&s_req_mux);
     s_info_up = true;
     s_req_info = false;
@@ -619,6 +629,18 @@ static void button_task(void *arg)
     }
 }
 
+// Demo mode walks through the pictures: each one's name, then the picture for a few seconds.
+void slideshow_demo(bool on)
+{
+    s_demo = on;
+    if (s_show_task) xTaskNotifyGive(s_show_task);
+}
+
+bool slideshow_demo_on(void)
+{
+    return s_demo;
+}
+
 static bool is_jpg(const char *name)
 {
     size_t n = strlen(name);
@@ -650,6 +672,7 @@ static void show_task(void *arg)
     char last[64] = "";
     bool remote_on_screen = false;
     for (;;) {
+        int64_t loop_start = esp_timer_get_time();
         char name[64] = "";
         bool shown = false;
 
@@ -671,6 +694,12 @@ static void show_task(void *arg)
         strlcpy(push_title, s_push_title, sizeof(push_title));
         s_push = NULL;
         portEXIT_CRITICAL(&s_req_mux);
+        bool demo = s_demo;
+        if (demo && push) {
+            free(push);
+            push = NULL;
+        }
+        s_hold_flush = demo; // in demo mode the name goes up before the picture does
 
         // A streamed photo goes straight to the screen.
         if (push) {
@@ -726,6 +755,13 @@ static void show_task(void *arg)
         }
 
         // Wait out the interval. Refresh and re-framing requests redraw and restart the wait.
+        s_hold_flush = false;
+        if (demo) {
+            // The picture stays up while the next one is fetched, so take that time off the wait.
+            uint32_t load_ms = (uint32_t)((esp_timer_get_time() - loop_start) / 1000);
+            if (shown) show_info(DEMO_CARD_MS, 0); // leaves the picture on screen
+            wait_ms = load_ms + 300 < DEMO_PHOTO_MS ? DEMO_PHOTO_MS - load_ms : 300;
+        }
         int64_t until = esp_timer_get_time() + wait_ms * 1000LL;
         for (;;) {
             int64_t left = until - esp_timer_get_time();
@@ -739,7 +775,7 @@ static void show_task(void *arg)
             }
             if (s_req_info) {
                 // Show the name, then give the picture its time back.
-                show_info();
+                show_info(INFO_MS, INFO_STAY_MS);
                 if (until < protect_until()) until = protect_until();
                 continue;
             }
